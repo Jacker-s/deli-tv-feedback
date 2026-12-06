@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deli TV — Feedback Beta</title>
+  <style>
+    :root {
+      --bg: #0B101B;
+      --surface: #111827;
+      --card: #172033;
+      --primary: #3B82F6;
+      --primary-light: #60A5FA;
+      --text: #F0F4FA;
+      --muted: #94A3B8;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 80% 10%, rgba(59,130,246,0.18), transparent 45%),
+        radial-gradient(circle at 15% 90%, rgba(139,92,246,0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 56px;
+    }
+    .wrap { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 20px; }
+    .header { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 52px; height: 52px; border-radius: 16px;
+      background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: 900; color: #fff;
+      box-shadow: 0 10px 24px rgba(59,130,246,0.35);
+    }
+    .header h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; }
+    .badge {
+      display: inline-block; margin-top: 4px;
+      padding: 4px 10px; border-radius: 99px;
+      background: rgba(59,130,246,0.18); color: var(--primary-light);
+      font-size: 12px; font-weight: 700;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.4);
+    }
+    .card p.intro { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+    input, select, textarea {
+      width: 100%; background: var(--card); color: var(--text);
+      border: 1.5px solid var(--border); border-radius: 16px;
+      padding: 12px 14px; font-size: 14px; outline: none;
+      transition: border-color 0.2s ease;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea { min-height: 120px; resize: vertical; }
+    .stars { display: flex; gap: 8px; }
+    .star {
+      width: 42px; height: 42px; border-radius: 14px; border: 1.5px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 20px; cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .star.active { background: rgba(59,130,246,0.22); border-color: var(--primary); color: #FACC15; transform: scale(1.06); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .btn {
+      flex: 1; min-width: 180px; border: none; border-radius: 99px;
+      padding: 14px 20px; font-size: 15px; font-weight: 800; cursor: pointer;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 8px 22px rgba(59,130,246,0.35); }
+    .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .footer { text-align: center; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="logo">D</div>
+      <div>
+        <h1>Deli — Beta Feedback</h1>
+        <span class="badge">v3.0.0 Beta • Android Mobile</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="intro">
+        Obrigado por testar o <strong>Deli TV</strong>! Conte pra gente o que achou, reporte algum bug ou sugira novas funções. Seu feedback ajuda a deixar o app cada vez melhor.
+      </p>
+
+      <div>
+        <label for="platform">Plataforma</label>
+        <select id="platform">
+          <option value="Android Mobile">Android Mobile</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="type">Tipo de Feedback</label>
+        <select id="type">
+          <option value="Bug / Erro">🐛 Bug / Erro</option>
+          <option value="Sugestão de Melhoria">💡 Sugestão de Melhoria</option>
+          <option value="Elogio">⭐ Elogio</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Sua avaliação</label>
+        <div class="stars" id="stars">
+          <button type="button" class="star active" data-v="1">★</button>
+          <button type="button" class="star active" data-v="2">★</button>
+          <button type="button" class="star active" data-v="3">★</button>
+          <button type="button" class="star active" data-v="4">★</button>
+          <button type="button" class="star active" data-v="5">★</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="title">Resumo</label>
+        <input id="title" type="text" placeholder="Ex: Sugestão para o player ou erro ao abrir canal..." />
+      </div>
+
+      <div>
+        <label for="details">Detalhes</label>
+        <textarea id="details" placeholder="Descreva o que aconteceu ou sua ideia..."></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="sendGithub">Enviar pelo GitHub</button>
+        <button type="button" class="btn btn-secondary" id="sendEmail">Enviar por E-mail</button>
+      </div>
+    </div>
+
+    <div class="footer">Deli TV • Programa Beta Oficial</div>
+  </div>
+
+  <script>
+    let rating = 5;
+    const starBtns = document.querySelectorAll('.star');
+    starBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        rating = Number(btn.dataset.v);
+        starBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.v) <= rating));
+      });
+    });
+
+    function buildPayload() {
+      const platform = document.getElementById('platform').value;
+      const type = document.getElementById('type').value;
+      const title = document.getElementById('title').value.trim() || `Feedback Beta (${platform})`;
+      const details = document.getElementById('details').value.trim() || '(sem detalhes adicionais)';
+      const body = `**Plataforma:** ${platform}\n**Tipo:** ${type}\n**Avaliação:** ${'★'.repeat(rating)} (${rating}/5)\n\n**Detalhes:**\n${details}`;
+      return { title: `[${platform}] ${title}`, body };
+    }
+
+    document.getElementById('sendGithub').addEventListener('click', () => {
+      const { title, body } = buildPayload();
+      const url = `https://github.com/Jacker-s/deli-tv-feedback/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+      window.open(url, '_blank');
+    });
+
+    document.getElementById('sendEmail').addEventListener('click', () => {
+      const { title, body } = buildPayload();
+      window.location.href = `mailto:ssj53415170@gmail.com?subject=${encodeURIComponent('[Deli Beta] ' + title)}&body=${encodeURIComponent(body)}`;
+    });
+  </script>
+</body>
+</html>
