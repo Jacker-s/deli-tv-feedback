@@ -167,7 +167,7 @@
       </div>
 
       <div class="actions">
-        <button type="button" class="btn btn-primary" id="sendFeedback">Enviar Feedback Anônimo</button>
+        <button type="button" class="btn btn-primary" id="sendFeedback">Enviar</button>
       </div>
       <div id="statusMsg" style="display:none;text-align:center;font-size:14px;font-weight:700;padding:12px;border-radius:16px;"></div>
     </div>
@@ -219,24 +219,23 @@
       btn.textContent = 'Enviando...';
       status.style.display = 'none';
       try {
-        const res = await fetch('https://formsubmit.co/ajax/ssj53415170@gmail.com', {
+        const fd = new FormData();
+        fd.append('_subject', `[Deli Beta] ${type}: ${title || platform}`);
+        fd.append('_captcha', 'false');
+        fd.append('Plataforma', platform);
+        fd.append('Tipo', type);
+        fd.append('Avaliacao', `${'★'.repeat(rating)} (${rating}/5)`);
+        fd.append('Resumo', title || '(sem resumo)');
+        fd.append('Detalhes', details || '(sem detalhes)');
+        await fetch('https://formsubmit.co/ssj53415170@gmail.com', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({
-            _subject: `[Deli Beta] ${type}: ${title || platform}`,
-            _captcha: 'false',
-            Plataforma: platform,
-            Tipo: type,
-            Avaliacao: `${'★'.repeat(rating)} (${rating}/5)`,
-            Resumo: title || '(sem resumo)',
-            Detalhes: details || '(sem detalhes)'
-          })
+          mode: 'no-cors',
+          body: fd
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
         status.style.display = 'block';
         status.style.background = 'rgba(34,197,94,0.18)';
         status.style.color = '#86EFAC';
-        status.textContent = '✓ Obrigado! Seu feedback anônimo foi enviado com sucesso.';
+        status.textContent = '✓ Obrigado! Seu feedback foi enviado com sucesso.';
         const localFbs = JSON.parse(localStorage.getItem('deli_public_fbs') || '[]');
         localFbs.unshift({
           id: 'local_' + Date.now(),
@@ -255,7 +254,7 @@
         status.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Enviar Feedback Anônimo';
+        btn.textContent = 'Enviar';
       }
     });
 
