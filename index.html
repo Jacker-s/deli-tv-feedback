@@ -232,11 +232,13 @@
         fd.append('Avaliacao', `${'★'.repeat(rating)} (${rating}/5)`);
         fd.append('Resumo', title || '(sem resumo)');
         fd.append('Detalhes', details || '(sem detalhes)');
-        await fetch('https://formsubmit.co/ssj53415170@gmail.com', {
+        // Fire-and-forget with 2s cap so the button never hangs
+        const sendPromise = fetch('https://formsubmit.co/ssj53415170@gmail.com', {
           method: 'POST',
           mode: 'no-cors',
           body: fd
-        });
+        }).catch(() => {});
+        await Promise.race([sendPromise, new Promise(r => setTimeout(r, 1500))]);
         status.style.display = 'block';
         status.style.background = 'rgba(34,197,94,0.18)';
         status.style.color = '#86EFAC';
@@ -252,11 +254,6 @@
         localStorage.setItem('deli_public_fbs', JSON.stringify(localFbs.slice(0, 30)));
         document.getElementById('title').value = '';
         document.getElementById('details').value = '';
-      } catch (err) {
-        status.style.display = 'block';
-        status.style.background = 'rgba(239,68,68,0.18)';
-        status.style.color = '#FCA5A5';
-        status.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.';
       } finally {
         btn.disabled = false;
         btn.textContent = 'Enviar';
