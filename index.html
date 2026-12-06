@@ -283,16 +283,25 @@
       const localFbs = JSON.parse(localStorage.getItem('deli_public_fbs') || '[]');
       let ghFbs = [];
       try {
+        const res = await fetch('feedbacks.json?t=' + Date.now());
+        if (res.ok) {
+          const arr = await res.json();
+          if (Array.isArray(arr)) ghFbs = arr;
+        }
+      } catch (_) {}
+      try {
         const res = await fetch('https://api.github.com/repos/Jacker-s/deli-tv-feedback/issues?state=open&per_page=30');
         if (res.ok) {
           const issues = await res.json();
-          ghFbs = issues.map(i => ({
+          const live = issues.map(i => ({
             id: 'gh_' + i.number,
             title: i.title,
             meta: 'Feedback Público • #' + i.number,
             body: (i.body || '').slice(0, 280),
             votes: (i.reactions && i.reactions['+1'] ? i.reactions['+1'] : 0) + 1
           }));
+          const existingIds = new Set(live.map(x => x.id));
+          ghFbs = [...live, ...ghFbs.filter(x => !existingIds.has(x.id))];
         }
       } catch (_) {}
 
