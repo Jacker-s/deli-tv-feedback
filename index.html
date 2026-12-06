@@ -187,7 +187,26 @@
     <div class="footer">Deli TV • Programa Beta Oficial</div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, getDocs, doc, updateDoc,
+      increment, serverTimestamp, query, orderBy, limit
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDwGXwC2EUf-LbIQdQ3DSKfiwWnOKTlZgo",
+      authDomain: "deli-c7d40.firebaseapp.com",
+      projectId: "deli-c7d40",
+      storageBucket: "deli-c7d40.firebasestorage.app",
+      messagingSenderId: "319880514218",
+      appId: "1:319880514218:web:ae3f33ef926ea97e471ed3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const feedbacksCol = collection(db, "beta_feedbacks");
+
     let rating = 5;
     const starBtns = document.querySelectorAll('.star');
     starBtns.forEach(btn => {
@@ -197,63 +216,45 @@
       });
     });
 
-    function buildPayload() {
-      const platform = document.getElementById('platform').value;
-      const type = document.getElementById('type').value;
-      const title = document.getElementById('title').value.trim() || `Feedback Beta (${platform})`;
-      const details = document.getElementById('details').value.trim() || '(sem detalhes adicionais)';
-      const body = `**Plataforma:** ${platform}\n**Tipo:** ${type}\n**Avaliação:** ${'★'.repeat(rating)} (${rating}/5)\n\n**Detalhes:**\n${details}`;
-      return { title: `[${platform}] ${title}`, body };
-    }
-
     document.getElementById('sendFeedback').addEventListener('click', async () => {
       const btn = document.getElementById('sendFeedback');
       const status = document.getElementById('statusMsg');
       const platform = document.getElementById('platform').value;
       const type = document.getElementById('type').value;
-      const title = document.getElementById('title').value.trim();
-      const details = document.getElementById('details').value.trim();
-      if (!details && !title) {
+      const title = document.getElementById('title').value.trim().slice(0, 140);
+      const details = document.getElementById('details').value.trim().slice(0, 1200);
+      if (!details) {
         status.style.display = 'block';
         status.style.background = 'rgba(239,68,68,0.18)';
         status.style.color = '#FCA5A5';
-        status.textContent = 'Por favor, escreva um resumo ou detalhes do seu feedback.';
+        status.textContent = 'Por favor, escreva os detalhes do seu feedback.';
         return;
       }
       btn.disabled = true;
       btn.textContent = 'Enviando...';
       status.style.display = 'none';
       try {
-        const fd = new FormData();
-        fd.append('_subject', `[Deli Beta] ${type}: ${title || platform}`);
-        fd.append('_captcha', 'false');
-        fd.append('Plataforma', platform);
-        fd.append('Tipo', type);
-        fd.append('Avaliacao', `${'★'.repeat(rating)} (${rating}/5)`);
-        fd.append('Resumo', title || '(sem resumo)');
-        fd.append('Detalhes', details || '(sem detalhes)');
-        // Fire-and-forget with 2s cap so the button never hangs
-        const sendPromise = fetch('https://formsubmit.co/ssj53415170@gmail.com', {
-          method: 'POST',
-          mode: 'no-cors',
-          body: fd
-        }).catch(() => {});
-        await Promise.race([sendPromise, new Promise(r => setTimeout(r, 1500))]);
+        await addDoc(feedbacksCol, {
+          platform,
+          type,
+          rating,
+          title,
+          details,
+          votes: 1,
+          createdAt: serverTimestamp()
+        });
         status.style.display = 'block';
         status.style.background = 'rgba(34,197,94,0.18)';
         status.style.color = '#86EFAC';
-        status.textContent = '✓ Obrigado! Seu feedback foi enviado com sucesso.';
-        const localFbs = JSON.parse(localStorage.getItem('deli_public_fbs') || '[]');
-        localFbs.unshift({
-          id: 'local_' + Date.now(),
-          title: title || `${type} (${platform})`,
-          meta: `${type} • ${'★'.repeat(rating)} (${rating}/5)`,
-          body: details || '(sem detalhes)',
-          votes: 1
-        });
-        localStorage.setItem('deli_public_fbs', JSON.stringify(localFbs.slice(0, 30)));
+        status.textContent = '✓ Obrigado! Seu feedback foi publicado na aba Feedbacks Públicos.';
         document.getElementById('title').value = '';
         document.getElementById('details').value = '';
+      } catch (err) {
+        console.error(err);
+        status.style.display = 'block';
+        status.style.background = 'rgba(239,68,68,0.18)';
+        status.style.color = '#FCA5A5';
+        status.textContent = 'Não foi possível publicar agora. Tente novamente em instantes.';
       } finally {
         btn.disabled = false;
         btn.textContent = 'Enviar';
@@ -279,74 +280,64 @@
       const listEl = document.getElementById('fbList');
       listEl.innerHTML = '<p class="intro">Carregando feedbacks públicos...</p>';
       const voted = new Set(JSON.parse(localStorage.getItem('deli_voted_ids') || '[]'));
-      const voteCounts = JSON.parse(localStorage.getItem('deli_vote_counts') || '{}');
-      const localFbs = JSON.parse(localStorage.getItem('deli_public_fbs') || '[]');
-      let ghFbs = [];
       try {
-        const res = await fetch('feedbacks.json?t=' + Date.now());
-        if (res.ok) {
-          const arr = await res.json();
-          if (Array.isArray(arr)) ghFbs = arr;
+        const q = query(feedbacksCol, orderBy('createdAt', 'desc'), limit(50));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          listEl.innerHTML = '<p class="intro">Nenhum feedback público ainda. Seja o primeiro a enviar na aba ao lado!</p>';
+          return;
         }
-      } catch (_) {}
-      try {
-        const res = await fetch('https://api.github.com/repos/Jacker-s/deli-tv-feedback/issues?state=open&per_page=30');
-        if (res.ok) {
-          const issues = await res.json();
-          const live = issues.map(i => ({
-            id: 'gh_' + i.number,
-            title: i.title,
-            meta: 'Feedback Público • #' + i.number,
-            body: (i.body || '').slice(0, 280),
-            votes: (i.reactions && i.reactions['+1'] ? i.reactions['+1'] : 0) + 1
-          }));
-          const existingIds = new Set(live.map(x => x.id));
-          ghFbs = [...live, ...ghFbs.filter(x => !existingIds.has(x.id))];
-        }
-      } catch (_) {}
-
-      const all = [...localFbs, ...ghFbs];
-      if (all.length === 0) {
-        listEl.innerHTML = '<p class="intro">Nenhum feedback público ainda. Seja o primeiro a enviar na aba ao lado!</p>';
-        return;
-      }
-      listEl.innerHTML = all.map(item => {
-        const isVoted = voted.has(item.id);
-        const count = (voteCounts[item.id] ?? item.votes) + (isVoted && voteCounts[item.id] === undefined ? 1 : 0);
-        return `
-          <div class="fb-item">
-            <div class="fb-top">
-              <div class="fb-title">${item.title.replace(/</g, '&lt;')}</div>
+        const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        listEl.innerHTML = items.map(item => {
+          const isVoted = voted.has(item.id);
+          const safeTitle = (item.title || `${item.type} (${item.platform})`).replace(/</g, '&lt;');
+          const safeDetails = (item.details || '').replace(/</g, '&lt;');
+          const stars = '★'.repeat(Math.max(1, Math.min(5, Number(item.rating || 5))));
+          const votes = Number(item.votes || 1);
+          return `
+            <div class="fb-item">
+              <div class="fb-top">
+                <div class="fb-title">${safeTitle}</div>
+              </div>
+              <div class="fb-meta">${item.type || 'Feedback'} • ${item.platform || 'Android Mobile'} • ${stars}</div>
+              <div class="fb-body">${safeDetails}</div>
+              <button type="button" class="upvote-btn ${isVoted ? 'voted' : ''}" data-id="${item.id}" data-votes="${votes}">
+                👍 Concordo (<span class="v-cnt">${votes}</span>)
+              </button>
             </div>
-            <div class="fb-meta">${item.meta}</div>
-            <div class="fb-body">${item.body.replace(/</g, '&lt;')}</div>
-            <button type="button" class="upvote-btn ${isVoted ? 'voted' : ''}" data-id="${item.id}" data-base="${item.votes}">
-              👍 Concordo (<span class="v-cnt">${count}</span>)
-            </button>
-          </div>
-        `;
-      }).join('');
+          `;
+        }).join('');
 
-      listEl.querySelectorAll('.upvote-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.id;
-          const base = Number(btn.dataset.base || 1);
-          const vSet = new Set(JSON.parse(localStorage.getItem('deli_voted_ids') || '[]'));
-          const counts = JSON.parse(localStorage.getItem('deli_vote_counts') || '{}');
-          if (vSet.has(id)) {
-            vSet.delete(id);
-            counts[id] = base;
-            btn.classList.remove('voted');
-          } else {
-            vSet.add(id);
-            counts[id] = base + 1;
-            btn.classList.add('voted');
-          }
-          localStorage.setItem('deli_voted_ids', JSON.stringify([...vSet]));
-          localStorage.setItem('deli_vote_counts', JSON.stringify(counts));
-          btn.querySelector('.v-cnt').textContent = counts[id];
+        listEl.querySelectorAll('.upvote-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.id;
+            const vSet = new Set(JSON.parse(localStorage.getItem('deli_voted_ids') || '[]'));
+            const cntEl = btn.querySelector('.v-cnt');
+            const cur = Number(cntEl.textContent || 1);
+            const delta = vSet.has(id) ? -1 : 1;
+            btn.disabled = true;
+            try {
+              await updateDoc(doc(db, "beta_feedbacks", id), { votes: increment(delta) });
+              if (delta > 0) {
+                vSet.add(id);
+                btn.classList.add('voted');
+              } else {
+                vSet.delete(id);
+                btn.classList.remove('voted');
+              }
+              localStorage.setItem('deli_voted_ids', JSON.stringify([...vSet]));
+              cntEl.textContent = Math.max(0, cur + delta);
+            } catch (e) {
+              console.error(e);
+            } finally {
+              btn.disabled = false;
+            }
+          });
         });
-      });
+      } catch (err) {
+        console.error(err);
+        listEl.innerHTML = '<p class="intro">Erro ao carregar feedbacks. Tente novamente em instantes.</p>';
+      }
     }
   </script>
 </body>
