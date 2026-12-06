@@ -133,9 +133,9 @@
       </div>
 
       <div class="actions">
-        <button type="button" class="btn btn-primary" id="sendGithub">Enviar pelo GitHub</button>
-        <button type="button" class="btn btn-secondary" id="sendEmail">Enviar por E-mail</button>
+        <button type="button" class="btn btn-primary" id="sendFeedback">Enviar Feedback Anônimo</button>
       </div>
+      <div id="statusMsg" style="display:none;text-align:center;font-size:14px;font-weight:700;padding:12px;border-radius:16px;"></div>
     </div>
 
     <div class="footer">Deli TV • Programa Beta Oficial</div>
@@ -160,15 +160,53 @@
       return { title: `[${platform}] ${title}`, body };
     }
 
-    document.getElementById('sendGithub').addEventListener('click', () => {
-      const { title, body } = buildPayload();
-      const url = `https://github.com/Jacker-s/deli-tv-feedback/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-      window.open(url, '_blank');
-    });
-
-    document.getElementById('sendEmail').addEventListener('click', () => {
-      const { title, body } = buildPayload();
-      window.location.href = `mailto:ssj53415170@gmail.com?subject=${encodeURIComponent('[Deli Beta] ' + title)}&body=${encodeURIComponent(body)}`;
+    document.getElementById('sendFeedback').addEventListener('click', async () => {
+      const btn = document.getElementById('sendFeedback');
+      const status = document.getElementById('statusMsg');
+      const platform = document.getElementById('platform').value;
+      const type = document.getElementById('type').value;
+      const title = document.getElementById('title').value.trim();
+      const details = document.getElementById('details').value.trim();
+      if (!details && !title) {
+        status.style.display = 'block';
+        status.style.background = 'rgba(239,68,68,0.18)';
+        status.style.color = '#FCA5A5';
+        status.textContent = 'Por favor, escreva um resumo ou detalhes do seu feedback.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
+      status.style.display = 'none';
+      try {
+        const res = await fetch('https://formsubmit.co/ajax/ssj53415170@gmail.com', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            _subject: `[Deli Beta] ${type}: ${title || platform}`,
+            _captcha: 'false',
+            Plataforma: platform,
+            Tipo: type,
+            Avaliacao: `${'★'.repeat(rating)} (${rating}/5)`,
+            Resumo: title || '(sem resumo)',
+            Detalhes: details || '(sem detalhes)'
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        status.style.display = 'block';
+        status.style.background = 'rgba(34,197,94,0.18)';
+        status.style.color = '#86EFAC';
+        status.textContent = '✓ Obrigado! Seu feedback anônimo foi enviado com sucesso.';
+        document.getElementById('title').value = '';
+        document.getElementById('details').value = '';
+      } catch (err) {
+        status.style.display = 'block';
+        status.style.background = 'rgba(239,68,68,0.18)';
+        status.style.color = '#FCA5A5';
+        status.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar Feedback Anônimo';
+      }
     });
   </script>
 </body>
