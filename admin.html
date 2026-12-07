@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deli TV — Painel de Usuários e Listas</title>
+  <style>
+    :root { --bg:#080d1a; --card:#10182b; --card2:#162038; --border:rgba(255,255,255,0.08); --primary:#4da6ff; --green:#10b981; --red:#ef4444; --text:#f1f5f9; --muted:#94a3b8; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:28px 18px 64px; }
+    .wrap { max-width:960px; margin:0 auto; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:24px; }
+    .title h1 { font-size:24px; font-weight:900; }
+    .title p { color:var(--muted); font-size:13px; margin-top:2px; }
+    .btn { border:none; border-radius:14px; padding:11px 18px; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:opacity .15s; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-primary { background:var(--primary); color:#04101f; }
+    .btn-google { background:#fff; color:#1f1f1f; }
+    .btn-ghost { background:var(--card2); color:var(--text); border:1px solid var(--border); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:22px; padding:22px; margin-bottom:16px; }
+    .login-box { text-align:center; padding:48px 24px; max-width:460px; margin:48px auto; }
+    .login-box h2 { font-size:22px; font-weight:900; margin-bottom:8px; }
+    .login-box p { color:var(--muted); font-size:14px; margin-bottom:22px; }
+    .search-bar { width:100%; background:var(--card2); border:1px solid var(--border); border-radius:14px; color:var(--text); padding:12px 16px; font-size:14px; margin-bottom:16px; outline:none; }
+    .search-bar:focus { border-color:var(--primary); }
+    .user-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:18px; margin-bottom:12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; }
+    .user-left { display:flex; align-items:center; gap:14px; min-width:240px; flex:1; }
+    .avatar { width:48px; height:48px; border-radius:50%; object-fit:cover; background:var(--card2); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:900; color:var(--primary); }
+    .user-name { font-size:16px; font-weight:800; }
+    .user-email { font-size:13px; color:var(--muted); }
+    .user-uid { font-size:11px; color:#64748b; font-family:monospace; margin-top:2px; }
+    .controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+    .toggle-label { display:inline-flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+    .toggle-label input { width:18px; height:18px; accent-color:var(--green); cursor:pointer; }
+    select { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:9px 12px; font-size:13px; font-weight:700; outline:none; }
+    select:disabled { opacity:.45; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:99px; font-size:11px; font-weight:800; }
+    .badge-on { background:rgba(16,185,129,0.16); color:var(--green); }
+    .badge-off { background:rgba(239,68,68,0.16); color:var(--red); }
+    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1e293b; color:#fff; padding:12px 20px; border-radius:14px; font-size:14px; font-weight:700; border:1px solid var(--border); box-shadow:0 12px 32px rgba(0,0,0,.5); display:none; z-index:99; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title">
+        <h1>Deli TV — Painel de Acesso por Usuário</h1>
+        <p>Libere ou bloqueie Canais ao Vivo e escolha a lista (A, B, C...) individualmente para cada conta Google.</p>
+      </div>
+      <div id="admin-actions" class="hidden" style="display:flex;gap:10px;align-items:center;">
+        <span id="admin-email" style="font-size:13px;color:var(--muted);font-weight:700;"></span>
+        <button id="btn-reload" class="btn btn-ghost">↻ Atualizar</button>
+        <button id="btn-logout" class="btn btn-ghost">Sair</button>
+      </div>
+    </div>
+
+    <div id="login-card" class="card login-box">
+      <h2>Acesso Restrito ao Administrador</h2>
+      <p>Entre com sua conta Google de administrador (<code>jackson.dev.silva@gmail.com</code>) para gerenciar os usuários do Deli TV.</p>
+      <button id="btn-login" class="btn btn-google">Entrar com o Google</button>
+      <p id="login-err" style="color:var(--red);margin-top:14px;font-size:13px;"></p>
+    </div>
+
+    <div id="panel" class="hidden">
+      <input id="search-input" class="search-bar" type="text" placeholder="Buscar usuário por nome ou e-mail..." />
+      <div id="users-list"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+    import { getFirestore, collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+    const ADMIN_EMAIL = "jackson.dev.silva@gmail.com";
+    const R2_LISTS_URL = "https://pub-7df82741588d401da20d8f9093c1f01c.r2.dev/lists.json";
+
+    const app = initializeApp({
+      apiKey: "AIzaSyAgC0_VBk_x7tv9edvLUqxw99iuTE2byvM",
+      authDomain: "deli-c7d40.firebaseapp.com",
+      projectId: "deli-c7d40",
+      storageBucket: "deli-c7d40.firebasestorage.app",
+      messagingSenderId: "319880514218",
+      appId: "1:319880514218:web:ae3f33ef926ea97e471ed3"
+    });
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let allUsers = [];
+    let remoteLists = [];
+
+    const toastEl = document.getElementById("toast");
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { toastEl.style.display = "none"; }, 2800);
+    }
+
+    async function loadRemoteLists() {
+      try {
+        const res = await fetch(`${R2_LISTS_URL}?t=${Date.now()}`);
+        const data = await res.json();
+        const arr = Array.isArray(data) ? data : Object.entries(data).map(([k, v]) => ({ id: k, ...v }));
+        remoteLists = arr.filter(x => x && x.id).sort((a, b) => (a.order || 999) - (b.order || 999));
+      } catch (e) {
+        remoteLists = [
+          { id: "deli", name: "Deli TV" },
+          { id: "Deli2", name: "Deli TV 2" },
+          { id: "deli3", name: "Deli TV 3" }
+        ];
+      }
+    }
+
+    async function loadUsers() {
+      const container = document.getElementById("users-list");
+      container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">Carregando usuários...</div>`;
+      await loadRemoteLists();
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        allUsers = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        renderUsers();
+      } catch (e) {
+        container.innerHTML = `<div class="card" style="color:var(--red)">Erro ao carregar usuários: ${e.message}</div>`;
+      }
+    }
+
+    function renderUsers() {
+      const q = (document.getElementById("search-input").value || "").toLowerCase().trim();
+      const filtered = allUsers.filter(u =>
+        !q || (u.displayName || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q)
+      );
+      const container = document.getElementById("users-list");
+      if (!filtered.length) {
+        container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">Nenhum usuário encontrado.</div>`;
+        return;
+      }
+      container.innerHTML = filtered.map(u => {
+        const chEnabled = u.channelsEnabled === true;
+        const assigned = u.assignedListId || "";
+        const opts = `<option value="">Lista Padrão</option>` + remoteLists.map(l =>
+          `<option value="${l.id}" ${assigned === l.id ? "selected" : ""}>${l.name || l.id}${l.enabled === false ? " (desativada)" : ""}</option>`
+        ).join("");
+        const avatarHtml = u.photoUrl
+          ? `<img class="avatar" src="${u.photoUrl}" alt="" />`
+          : `<div class="avatar">${(u.displayName || "U")[0].toUpperCase()}</div>`;
+        return `
+          <div class="user-card" data-uid="${u.uid}">
+            <div class="user-left">
+              ${avatarHtml}
+              <div>
+                <div class="user-name">${u.displayName || "Sem nome"} <span class="badge ${chEnabled ? "badge-on" : "badge-off"}">${chEnabled ? "Canais Liberados" : "Apenas Filmes e Séries"}</span></div>
+                <div class="user-email">${u.email || "Sem e-mail"}</div>
+                <div class="user-uid">${u.uid}</div>
+              </div>
+            </div>
+            <div class="controls">
+              <label class="toggle-label">
+                <input type="checkbox" class="chk-channels" ${chEnabled ? "checked" : ""} />
+                Liberar Canais
+              </label>
+              <select class="sel-list" ${chEnabled ? "" : "disabled"}>${opts}</select>
+              <button class="btn btn-primary btn-save">Salvar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".user-card").forEach(card => {
+        const uid = card.dataset.uid;
+        const chk = card.querySelector(".chk-channels");
+        const sel = card.querySelector(".sel-list");
+        const btn = card.querySelector(".btn-save");
+        chk.onchange = () => { sel.disabled = !chk.checked; };
+        btn.onclick = async () => {
+          btn.disabled = true;
+          btn.textContent = "Salvando...";
+          try {
+            await updateDoc(doc(db, "users", uid), {
+              channelsEnabled: chk.checked,
+              assignedListId: chk.checked ? sel.value : "",
+              updatedAt: Date.now()
+            });
+            const u = allUsers.find(x => x.uid === uid);
+            if (u) {
+              u.channelsEnabled = chk.checked;
+              u.assignedListId = chk.checked ? sel.value : "";
+            }
+            renderUsers();
+            showToast("Permissões atualizadas com sucesso!");
+          } catch (e) {
+            showToast("Erro ao salvar: " + e.message);
+            btn.disabled = false;
+            btn.textContent = "Salvar";
+          }
+        };
+      });
+    }
+
+    document.getElementById("search-input").addEventListener("input", renderUsers);
+    document.getElementById("btn-reload").onclick = loadUsers;
+    document.getElementById("btn-logout").onclick = () => signOut(auth);
+    document.getElementById("btn-login").onclick = async () => {
+      document.getElementById("login-err").textContent = "";
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (e) {
+        document.getElementById("login-err").textContent = e.message;
+      }
+    };
+
+    onAuthStateChanged(auth, async user => {
+      if (user && user.email === ADMIN_EMAIL) {
+        document.getElementById("login-card").classList.add("hidden");
+        document.getElementById("panel").classList.remove("hidden");
+        document.getElementById("admin-actions").classList.remove("hidden");
+        document.getElementById("admin-email").textContent = user.email;
+        loadUsers();
+      } else {
+        document.getElementById("login-card").classList.remove("hidden");
+        document.getElementById("panel").classList.add("hidden");
+        document.getElementById("admin-actions").classList.add("hidden");
+        if (user) {
+          document.getElementById("login-err").textContent = `Acesso negado para ${user.email}. Use a conta de administrador.`;
+          await signOut(auth);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
