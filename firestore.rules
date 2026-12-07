@@ -1,0 +1,231 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the Deli app & Beta Feedback web app (project: deli-c7d40):
+//
+// Collection: beta_feedbacks
+// Document ID: auto-generated feedbackId
+// Fields:
+//   - platform: string (required, 1..40 chars, immutable) - Target platform
+//   - type: string (required, 1..50 chars, immutable) - Feedback category/type
+//   - rating: int (required, 1..5, immutable) - User rating
+//   - title: string (required, 0..140 chars, immutable) - Short feedback title
+//   - details: string (required, 1..1200 chars, immutable) - Detailed feedback body
+//   - votes: int (required, == 1 on create, >= 0 and +/-1 step on update) - Upvote counter
+//   - createdAt: timestamp (required, immutable) - Creation timestamp
+//
+// Note: No PII is stored in beta_feedbacks. All feedback entries are
+// intentionally public per application requirements.
+//
+// Collection: users
+// Document ID: {userId} matching Firebase Auth UID (request.auth.uid)
+// Fields:
+//   - displayName: string (required, 1..80 chars) - User display name
+//   - avatarIndex: int (required, 0..20) - Selected built-in avatar index
+//   - photoUrl: string (optional, 0..600 chars) - Google profile photo URL
+//   - email: string (optional, 0..200 chars) - Google account email (PII, owner-only)
+//   - palette: string (optional, 0..40 chars) - Selected UI color palette
+//   - savedIdsCsv: string (optional, 0..50000 chars) - Newline-separated saved item IDs
+//   - watchHistoryJson: string (optional, 0..100000 chars) - JSON string of watch progress map
+//   - selectedRemoteListId: string (optional, 0..80 chars) - Active remote channel list ID
+//   - channelsEnabled: bool (optional, admin-managed) - Whether user can see Live TV channels
+//   - assignedListId: string (optional, 0..80 chars, admin-managed) - Remote list ID assigned to user
+//   - updatedAt: int (required, >= 0) - Last sync timestamp in epoch millis
+//
+// Note: /users/{userId} contains PII (email, photoUrl, watch history) and is
+// restricted to the authenticated document owner (isOwner(userId)) or verified
+// bootstrap admin (isAdmin()).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in ['jackson.dev.silva@gmail.com', 'ssj53415170@gmail.com'];
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        validStringLength(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is bool;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidBetaFeedback(data) {
+      let allowedFields = [
+        'platform',
+        'type',
+        'rating',
+        'title',
+        'details',
+        'votes',
+        'createdAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.platform, 1, 40) &&
+        validStringLength(data.type, 1, 50) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        validStringLength(data.title, 0, 140) &&
+        validStringLength(data.details, 1, 1200) &&
+        data.votes is int && data.votes >= 0 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVoteUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']) &&
+        areImmutableFieldsUnchanged(['platform', 'type', 'rating', 'title', 'details', 'createdAt']) &&
+        request.resource.data.votes is int &&
+        resource.data.votes is int &&
+        request.resource.data.votes >= 0 &&
+        (
+          request.resource.data.votes == resource.data.votes + 1 ||
+          request.resource.data.votes == resource.data.votes - 1
+        );
+    }
+
+    function isValidUserProfile(data) {
+      let allowedFields = [
+        'displayName',
+        'avatarIndex',
+        'photoUrl',
+        'email',
+        'palette',
+        'savedIdsCsv',
+        'watchHistoryJson',
+        'selectedRemoteListId',
+        'channelsEnabled',
+        'assignedListId',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'displayName',
+        'avatarIndex',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.displayName, 1, 80) &&
+        data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 20 &&
+        isValidOptionalString(data, 'photoUrl', 0, 600) &&
+        isValidOptionalString(data, 'email', 0, 200) &&
+        isValidOptionalString(data, 'palette', 0, 40) &&
+        isValidOptionalString(data, 'savedIdsCsv', 0, 50000) &&
+        isValidOptionalString(data, 'watchHistoryJson', 0, 100000) &&
+        isValidOptionalString(data, 'selectedRemoteListId', 0, 80) &&
+        isValidOptionalBool(data, 'channelsEnabled') &&
+        isValidOptionalString(data, 'assignedListId', 0, 80) &&
+        data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidAdminAccessUpdate() {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly([
+          'channelsEnabled',
+          'assignedListId',
+          'updatedAt'
+        ]) &&
+        isValidOptionalBool(data, 'channelsEnabled') &&
+        isValidOptionalString(data, 'assignedListId', 0, 80) &&
+        (!('updatedAt' in data) || (data.updatedAt is int && data.updatedAt >= 0));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /beta_feedbacks/{feedbackId} {
+      // Publicly readable feedback board
+      allow read: if true;
+
+      // Public submission with strict schema, type, and size validation
+      allow create: if isValidBetaFeedback(request.resource.data) &&
+        request.resource.data.votes == 1;
+
+      // Public vote toggle (+/- 1) only; all other fields are immutable
+      allow update: if isValidBetaFeedback(request.resource.data) &&
+        isValidVoteUpdate();
+
+      // Deletion is disabled for clients
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      // Owner-only or verified admin read access to protect PII and watch history
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Owner-only profile creation; users cannot self-assign admin-managed fields
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(request.resource.data) &&
+        !request.resource.data.keys().hasAny(['channelsEnabled', 'assignedListId']);
+
+      // Owner can update profile fields (excluding admin-managed fields);
+      // verified admin can update channelsEnabled, assignedListId, and updatedAt
+      allow update: if (
+          isOwner(userId) &&
+          isValidUserProfile(request.resource.data) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['channelsEnabled', 'assignedListId'])
+        ) || (
+          isAdmin() &&
+          isValidAdminAccessUpdate()
+        );
+
+      // Owner or verified admin deletion (Google Play data deletion requirement)
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

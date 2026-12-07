@@ -74,7 +74,7 @@
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
     import { getFirestore, collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
-    const ADMIN_EMAIL = "jackson.dev.silva@gmail.com";
+    const ADMIN_EMAILS = ["jackson.dev.silva@gmail.com", "ssj53415170@gmail.com"];
     const R2_LISTS_URL = "https://pub-7df82741588d401da20d8f9093c1f01c.r2.dev/lists.json";
 
     const app = initializeApp({
@@ -213,7 +213,7 @@
     };
 
     onAuthStateChanged(auth, async user => {
-      if (user && user.email === ADMIN_EMAIL) {
+      if (user && ADMIN_EMAILS.includes((user.email || "").toLowerCase())) {
         document.getElementById("login-card").classList.add("hidden");
         document.getElementById("panel").classList.remove("hidden");
         document.getElementById("admin-actions").classList.remove("hidden");
